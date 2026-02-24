@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cosmic Explorer | Mars</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --glass-bg: rgba(15, 23, 42, 0.92);
+            --border-subtle: rgba(148, 163, 184, 0.4);
+            --accent: #f87171;
+            --accent-soft: rgba(248, 113, 113, 0.35);
+            --text-subtle: #9ca3af;
+            --text-main: #f9fafb;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+            background: radial-gradient(circle at top, #1f2937 0, #0f172a 45%, #000 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: stretch;
+            padding: 18px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* stars background */
+        body::before,
+        body::after {
+            content: "";
+            position: fixed;
+            inset: -40px;
+            background-image:
+                radial-gradient(1px 1px at 10% 20%, rgba(248, 250, 252, 0.35) 0, transparent 55%),
+                radial-gradient(1px 1px at 80% 10%, rgba(148, 163, 184, 0.3) 0, transparent 55%),
+                radial-gradient(1px 1px at 30% 80%, rgba(148, 163, 184, 0.25) 0, transparent 55%);
+            opacity: 0.6;
+            pointer-events: none;
+            z-index: -2;
+        }
+
+        body::after { filter: blur(1px); opacity: 0.45; animation: drift 30s linear infinite; }
+        @keyframes drift {
+            0% { transform: translate3d(0,0,0); }
+            50% { transform: translate3d(-10px,-12px,0); }
+            100% { transform: translate3d(0,0,0); }
+        }
+
+        .wrapper {
+            max-width: 1200px;
+            width: 100%;
+            background: radial-gradient(circle at 20% 0%, rgba(248,113,113,0.1), transparent 60%),
+                radial-gradient(circle at 80% 120%, rgba(248,113,113,0.15), transparent 60%),
+                var(--glass-bg);
+            border-radius: 26px;
+            border: 1px solid var(--border-subtle);
+            padding: 20px 22px;
+            box-shadow:
+                0 24px 90px rgba(0,0,0,0.85),
+                0 0 0 1px rgba(15,23,42,0.9);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .top-row {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 0.9rem; padding: 6px 12px;
+            border-radius: 999px; border: 1px solid var(--border-subtle);
+            color: #e5e7eb; text-decoration: none; cursor: pointer;
+            transition: all 0.18s ease;
+            background: rgba(15,23,42,0.85);
+        }
+        .back-btn span:first-child { font-size: 1.1rem; }
+        .back-btn:hover { transform: translateY(-1px); background: rgba(15,23,42,1); }
+
+        .logo { font-size: 0.8rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-subtle); }
+
+        .pill {
+            border-radius: 999px;
+            padding: 3px 9px;
+            border: 1px solid rgba(148,163,184,0.6);
+            background: rgba(15,23,42,0.9);
+            font-size: 0.8rem;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+            gap: 22px; align-items: stretch;
+        }
+
+        @media (max-width:900px) { .layout { grid-template-columns: 1fr; } }
+
+        .headline-block h1 {
+            font-size: clamp(2.1rem,3.3vw,2.7rem);
+            margin-bottom: 6px;
+            display: inline-flex; gap: 10px; align-items: center;
+        }
+        .headline-block h1 span.emoji {
+            font-size: 1.7rem;
+            filter: drop-shadow(0 0 12px rgba(248,113,113,0.7));
+        }
+
+        .badge-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+
+        .badge {
+            font-size: 0.75rem; padding:4px 10px;
+            border-radius: 999px; border:1px solid rgba(248,113,113,0.5);
+            color:#fee2e2;
+            background: radial-gradient(circle at top left, rgba(248,113,113,0.3), transparent 60%);
+        }
+
+        .subtext { font-size:0.94rem; max-width:460px; line-height:1.6; color:#e5e7eb; }
+
+        .facts-grid {
+            margin-top:18px;
+            display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:10px 16px;
+        }
+        @media (max-width:550px){ .facts-grid { grid-template-columns:1fr; } }
+
+        .fact {
+            padding:9px 11px; border-radius:14px;
+            background:rgba(15,23,42,0.9);
+            border:1px solid rgba(51,65,85,0.9);
+            position:relative; overflow:hidden;
+        }
+        .fact::before{
+            content:""; position:absolute; inset:0;
+            background:radial-gradient(circle at top left, var(--accent-soft), transparent 55%);
+            opacity:0; transition:0.18s ease;
+        }
+        .fact:hover::before{ opacity:1; }
+
+        .fact-label {
+            font-size:0.72rem; text-transform:uppercase;
+            color:var(--text-subtle); margin-bottom:2px;
+        }
+
+        .fact-value { font-size:0.9rem; color:#fee2e2; }
+
+        /* RIGHT PANEL VISUALS — Mars orbit + moons */
+        .right-panel { display:flex; flex-direction:column; gap:14px; }
+
+        .visual-card {
+            position:relative;
+            border-radius:22px;
+            background:radial-gradient(circle at 30% 5%, #b91c1c 0, #7f1d1d 40%, #111827 80%);
+            padding:20px 18px;
+            border:1px solid rgba(248,250,252,0.16);
+            min-height:250px;
+            display:grid; grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);
+            gap:14px; align-items:center;
+            overflow:hidden;
+        }
+        @media(max-width:600px){ .visual-card { grid-template-columns:1fr; } }
+
+        .mars-visual { position:relative; display:flex; justify-content:center; align-items:center; }
+
+        .mars-sphere {
+            width:150px; height:150px; border-radius:50%;
+            background:
+                radial-gradient(circle at 30% 20%, #fca5a5 0, #ef4444 40%, #b91c1c 70%, #7f1d1d 100%);
+            box-shadow:
+                0 0 50px rgba(248,113,113,0.9),
+                0 0 120px rgba(239,68,68,0.7);
+            position:relative;
+        }
+
+        .mars-sphere::after {
+            content:""; position:absolute; inset:-25px; border-radius:inherit;
+            background:
+                radial-gradient(circle at 20% 0%, rgba(254,226,226,0.6) 0, transparent 55%),
+                radial-gradient(circle at 80% 100%, rgba(254,202,202,0.4) 0, transparent 65%);
+            mix-blend-mode:screen;
+        }
+
+        .moons-ring {
+            position:absolute;
+            width:260px; height:260px; border-radius:50%;
+            border:1px dashed rgba(148,163,184,0.6);
+        }
+
+        .moon {
+            position:absolute; top:50%; left:50%;
+            border-radius:999px;
+            background:radial-gradient(circle, #f9fafb 0, #e5e7eb 40%, #9ca3af 100%);
+            transform:translate(-50%,-50%) translateX(130px);
+        }
+
+        .moon.phobos {
+            width:14px; height:14px;
+            animation:orbitPhobos 4s linear infinite;
+        }
+
+        .moon.deimos {
+            width:10px; height:10px;
+            transform:translate(-50%,-50%) translateX(160px);
+            animation:orbitDeimos 8s linear infinite;
+        }
+
+        @keyframes orbitPhobos {
+            0% { transform:translate(-50%,-50%) rotate(0deg) translateX(130px) rotate(0deg); }
+            100% { transform:translate(-50%,-50%) rotate(360deg) translateX(130px) rotate(-360deg); }
+        }
+        @keyframes orbitDeimos {
+            0% { transform:translate(-50%,-50%) rotate(0deg) translateX(160px); }
+            100% { transform:translate(-50%,-50%) rotate(360deg) translateX(160px); }
+        }
+
+        .visual-text h2 {
+            font-size:1rem; text-transform:uppercase; letter-spacing:0.13em;
+            color:#fecaca; margin-bottom:6px;
+        }
+        .visual-text p { margin-bottom:6px; font-size:0.88rem; color:#ffe4e6; }
+
+        .tabs-card {
+            border-radius:18px;
+            background:rgba(15,23,42,0.96);
+            border:1px solid rgba(55,65,81,0.9);
+            padding:12px;
+        }
+
+        .tab-header {
+            display:flex; gap:6px;
+            border-bottom:1px solid rgba(31,41,55,0.9);
+            padding-bottom:6px; margin-bottom:10px;
+        }
+
+        .tab-btn {
+            border:none; background:transparent;
+            color:var(--text-subtle); cursor:pointer;
+            padding:5px 10px; border-radius:999px;
+            font-size:0.8rem; transition:0.16s ease;
+        }
+
+        .tab-btn.active {
+            color:#ffe4e6;
+            background:rgba(248,113,113,0.25);
+            border:1px solid rgba(248,113,113,0.9);
+        }
+
+        .tab-panel { display:none; }
+        .tab-panel.active { display:block; }
+
+        .tab-list { list-style:none; margin-top:6px; }
+        .tab-list li { display:flex; gap:6px; margin-bottom:6px; }
+        .tab-bullet {
+            margin-top:4px; width:4px; height:4px;
+            background:#ffe4e6; border-radius:999px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrapper">
+        <header class="top-row">
+            <a href="index.html" class="back-btn"><span>←</span><span>Back</span></a>
+            <div class="top-right">
+                <div class="logo">COSMIC EXPLORER</div>
+                <div class="pill">Mars detail view</div>
+            </div>
+        </header>
+
+        <main class="layout">
+            <!-- LEFT SIDE -->
+            <section class="headline-block">
+                <div class="badge-row">
+                    <div class="badge">4th Planet from the Sun</div>
+                    <div class="badge">The Red Planet</div>
+                </div>
+
+                <h1>Mars <span class="emoji">🔴</span></h1>
+
+                <p class="subtext">
+                    Mars is a cold, desert-like planet with a thin atmosphere, known for its iron-rich soil, towering volcanoes, and evidence of ancient flowing water.
+                </p>
+
+                <div class="facts-grid">
+                    <div class="fact"><div class="fact-label">Type</div><div class="fact-value">Terrestrial planet</div></div>
+                    <div class="fact"><div class="fact-label">Distance from Sun</div><div class="fact-value">~228 million km</div></div>
+                    <div class="fact"><div class="fact-label">Day length</div><div class="fact-value">24.6 hours</div></div>
+                    <div class="fact"><div class="fact-label">Year length</div><div class="fact-value">687 Earth days</div></div>
+                    <div class="fact"><div class="fact-label">Gravity</div><div class="fact-value">~38% of Earth</div></div>
+                    <div class="fact"><div class="fact-label">Moons</div><div class="fact-value">Phobos & Deimos</div></div>
+                </div>
+            </section>
+
+            <!-- RIGHT SIDE -->
+            <section class="right-panel">
+                <div class="visual-card">
+                    <div class="mars-visual">
+                        <div class="moons-ring"></div>
+
+                        <div class="moon phobos"></div>
+                        <div class="moon deimos"></div>
+
+                        <div class="mars-sphere"></div>
+                    </div>
+
+                    <div class="visual-text">
+                        <h2>Small but mighty</h2>
+                        <p>
+                            Mars’ thin atmosphere, red dust storms, and freezing nights
+                            make it wild but also the most Earth-like planet we know.
+                        </p>
+                        <p>
+                            Its two tiny moons, Phobos & Deimos, orbit super close
+                            and super fast one rises twice a day!
+                        </p>
+                    </div>
+                </div>
+
+                <div class="tabs-card">
+                    <div class="tab-header">
+                        <button class="tab-btn active" data-tab="overview">Overview</button>
+                        <button class="tab-btn" data-tab="surface">Surface</button>
+                        <button class="tab-btn" data-tab="fun">Fun Facts</button>
+                    </div>
+
+                    <div class="tab-content">
+                        <div class="tab-panel active" id="tab-overview">
+                            <p>
+                                Mars likely had rivers, lakes, and maybe even oceans long ago.
+                                Scientists believe it once had a thicker atmosphere
+                                and warm climate making it perfect for life.
+                            </p>
+                            <ul class="tab-list">
+                                <li><span class="tab-bullet"></span><span>Red color comes from iron oxide (rust).</span></li>
+                                <li><span class="tab-bullet"></span><span>Dry riverbeds & minerals hint at ancient water.</span></li>
+                            </ul>
+                        </div>
+
+                        <div class="tab-panel" id="tab-surface">
+                            <p>Mars has some insane surface features:</p>
+                            <ul class="tab-list">
+                                <li><span class="tab-bullet"></span><span><strong>Olympus Mons</strong>: largest volcano in the Solar System.</span></li>
+                                <li><span class="tab-bullet"></span><span><strong>Valles Marineris</strong>: canyon system bigger than the U.S.</span></li>
+                                <li><span class="tab-bullet"></span><span>Planet-wide dust storms can last months.</span></li>
+                            </ul>
+                        </div>
+
+                        <div class="tab-panel" id="tab-fun">
+                            <p>Stuff to flex during space convos:</p>
+                            <ul class="tab-list">
+                                <li><span class="tab-bullet"></span><span>Mars sunsets are blue.</span></li>
+                                <li><span class="tab-bullet"></span><span>Phobos is slowly crashing into Mars.</span></li>
+                                <li><span class="tab-bullet"></span><span>Your weight on Mars = 38% of Earth. Instant skinny legend.</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        /* tab switching */
+        const tabButtons = document.querySelectorAll(".tab-btn");
+        const panels = {
+            overview: document.getElementById("tab-overview"),
+            surface: document.getElementById("tab-surface"),
+            fun: document.getElementById("tab-fun"),
+        };
+
+        tabButtons.forEach(btn => {
+            btn.addEventListener("click", () => {
+                const target = btn.dataset.tab;
+                tabButtons.forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+
+                Object.keys(panels).forEach(k => {
+                    panels[k].classList.toggle("active", k === target);
+                });
+            });
+        });
+    </script>
+
+</body>
+</html>

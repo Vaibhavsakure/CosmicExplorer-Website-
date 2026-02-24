@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cosmic Explorer | Jupiter</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --glass-bg: rgba(15, 23, 42, 0.92);
+            --border-subtle: rgba(148, 163, 184, 0.4);
+            --accent: #fb923c;
+            --accent-soft: rgba(251, 146, 60, 0.35);
+            --text-subtle: #9ca3af;
+            --text-main: #f9fafb;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+            background: radial-gradient(circle at top, #111827 0, #020617 45%, #000 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: stretch;
+            padding: 18px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before,
+        body::after {
+            content: "";
+            position: fixed;
+            inset: -40px;
+            background-image:
+                radial-gradient(1px 1px at 10% 20%, rgba(248, 250, 252, 0.35) 0, transparent 55%),
+                radial-gradient(1px 1px at 80% 10%, rgba(148, 163, 184, 0.3) 0, transparent 55%),
+                radial-gradient(1px 1px at 30% 80%, rgba(148, 163, 184, 0.25) 0, transparent 55%);
+            opacity: 0.6;
+            pointer-events: none;
+            z-index: -2;
+        }
+
+        body::after {
+            filter: blur(1px);
+            opacity: 0.45;
+            animation: drift 30s linear infinite;
+        }
+
+        @keyframes drift {
+            0% { transform: translate3d(0,0,0); }
+            50% { transform: translate3d(-10px,-12px,0); }
+            100% { transform: translate3d(0,0,0); }
+        }
+
+        .wrapper {
+            max-width: 1200px;
+            width: 100%;
+            background:
+                radial-gradient(circle at 20% 0%, rgba(248, 146, 60, 0.15), transparent 60%),
+                radial-gradient(circle at 80% 120%, rgba(248, 113, 113, 0.18), transparent 60%),
+                var(--glass-bg);
+            border-radius: 26px;
+            border: 1px solid var(--border-subtle);
+            padding: 20px 22px;
+            box-shadow:
+                0 24px 90px rgba(0,0,0,0.85),
+                0 0 0 1px rgba(15,23,42,0.9);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .top-row {
+            display:flex; justify-content:space-between; align-items:center; gap:10px;
+        }
+
+        .back-btn {
+            display:inline-flex; align-items:center; gap:8px;
+            font-size:0.9rem; padding:6px 12px;
+            border-radius:999px; border:1px solid var(--border-subtle);
+            color:#e5e7eb; text-decoration:none; cursor:pointer;
+            background:rgba(15,23,42,0.85);
+            transition:all 0.18s ease;
+        }
+        .back-btn span:first-child { font-size:1.1rem; }
+        .back-btn:hover { transform:translateY(-1px); background:rgba(15,23,42,1); }
+
+        .logo {
+            font-size:0.8rem; letter-spacing:0.16em;
+            text-transform:uppercase; color:var(--text-subtle);
+        }
+
+        .pill {
+            border-radius:999px;
+            padding:3px 9px;
+            border:1px solid rgba(148,163,184,0.6);
+            background:rgba(15,23,42,0.9);
+            font-size:0.8rem;
+        }
+
+        .top-right {
+            display:flex; gap:8px; align-items:center;
+            font-size:0.8rem; color:var(--text-subtle);
+        }
+
+        .layout {
+            display:grid;
+            grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr);
+            gap:22px; align-items:stretch;
+        }
+
+        @media (max-width:900px){
+            body { align-items:flex-start; padding:14px; }
+            .layout { grid-template-columns:1fr; }
+        }
+
+        .headline-block h1 {
+            font-size:clamp(2.1rem,3.3vw,2.7rem);
+            margin-bottom:6px;
+            display:inline-flex; align-items:center; gap:10px;
+        }
+
+        .headline-block h1 span.emoji {
+            font-size:1.8rem;
+            filter:drop-shadow(0 0 12px rgba(248, 146, 60, 0.9));
+        }
+
+        .badge-row {
+            display:flex; flex-wrap:wrap; gap:8px;
+            margin-bottom:10px;
+        }
+
+        .badge {
+            font-size:0.75rem; padding:4px 10px;
+            border-radius:999px;
+            border:1px solid rgba(248,146,60,0.7);
+            color:#ffedd5;
+            background:radial-gradient(circle at top left, rgba(248,146,60,0.45), transparent 60%);
+        }
+
+        .subtext {
+            font-size:0.94rem; line-height:1.6;
+            color:#e5e7eb; max-width:460px;
+        }
+
+        .facts-grid {
+            margin-top:18px;
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:10px 16px;
+        }
+        @media(max-width:550px){ .facts-grid{ grid-template-columns:1fr; } }
+
+        .fact {
+            padding:9px 11px;
+            border-radius:14px;
+            background:rgba(15,23,42,0.9);
+            border:1px solid rgba(51,65,85,0.9);
+            position:relative; overflow:hidden;
+        }
+        .fact::before{
+            content:""; position:absolute; inset:0;
+            background:radial-gradient(circle at top left, var(--accent-soft), transparent 55%);
+            opacity:0; transition:0.18s ease;
+        }
+        .fact:hover::before{ opacity:1; }
+
+        .fact-label{
+            font-size:0.72rem; text-transform:uppercase;
+            letter-spacing:0.08em; color:var(--text-subtle);
+            margin-bottom:2px;
+        }
+        .fact-value{
+            font-size:0.9rem; color:#ffedd5;
+        }
+
+        .right-panel{ display:flex; flex-direction:column; gap:14px; }
+
+        /* visual card */
+        .visual-card{
+            position:relative;
+            border-radius:22px;
+            background:radial-gradient(circle at 25% 0%, #7c2d12 0, #4b1d0f 35%, #020617 80%);
+            padding:20px 18px;
+            border:1px solid rgba(248,250,252,0.17);
+            min-height:250px;
+            display:grid;
+            grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);
+            gap:14px; align-items:center;
+            overflow:hidden;
+        }
+        @media(max-width:600px){ .visual-card{ grid-template-columns:1fr; } }
+
+        .jupiter-visual{
+            position:relative;
+            display:flex; align-items:center; justify-content:center;
+        }
+
+        .jupiter-sphere{
+            width:170px; height:170px; border-radius:50%;
+            background:
+                repeating-linear-gradient(
+                    to bottom,
+                    #fed7aa 0,
+                    #fed7aa 10px,
+                    #f97316 10px,
+                    #f97316 20px,
+                    #b45309 20px,
+                    #b45309 30px
+                );
+            box-shadow:
+                0 0 45px rgba(248,146,60,0.95),
+                0 0 120px rgba(127, 29, 29, 0.7);
+            position:relative;
+            overflow:hidden;
+        }
+
+        .great-red-spot{
+            position:absolute;
+            width:60px; height:32px;
+            border-radius:999px;
+            background:radial-gradient(circle at 30% 40%, #fee2e2 0, #f97316 40%, #7c2d12 100%);
+            right:12px; bottom:40px;
+            box-shadow:0 0 15px rgba(248,113,113,0.9);
+        }
+
+        .moon-orbit{
+            position:absolute;
+            width:240px; height:240px;
+            border-radius:50%;
+            border:1px dashed rgba(148,163,184,0.7);
+        }
+
+        .moon-dot{
+            position:absolute; top:50%; left:50%;
+            width:10px; height:10px; border-radius:999px;
+            background:#e5e7eb;
+            box-shadow:0 0 12px rgba(248,250,252,0.9);
+        }
+
+        .moon-dot.io{
+            transform:translate(-50%,-50%) translateX(120px);
+            animation:ioOrbit 7s linear infinite;
+        }
+        .moon-dot.europa{
+            transform:translate(-50%,-50%) translateX(140px);
+            animation:europaOrbit 10s linear infinite;
+        }
+        .moon-dot.ganymede{
+            transform:translate(-50%,-50%) translateX(160px);
+            animation:ganymedeOrbit 14s linear infinite;
+        }
+
+        @keyframes ioOrbit{
+            0%{ transform:translate(-50%,-50%) rotate(0deg) translateX(120px); }
+            100%{ transform:translate(-50%,-50%) rotate(360deg) translateX(120px); }
+        }
+        @keyframes europaOrbit{
+            0%{ transform:translate(-50%,-50%) rotate(0deg) translateX(140px); }
+            100%{ transform:translate(-50%,-50%) rotate(360deg) translateX(140px); }
+        }
+        @keyframes ganymedeOrbit{
+            0%{ transform:translate(-50%,-50%) rotate(0deg) translateX(160px); }
+            100%{ transform:translate(-50%,-50%) rotate(360deg) translateX(160px); }
+        }
+
+        .visual-text{
+            font-size:0.88rem; line-height:1.5; color:#fee2e2;
+        }
+        .visual-text h2{
+            font-size:1rem; margin-bottom:6px;
+            text-transform:uppercase; letter-spacing:0.13em;
+            color:#fed7aa;
+        }
+        .visual-text p{ margin-bottom:6px; }
+        .visual-text small{ font-size:0.78rem; opacity:0.9; }
+
+        .tabs-card{
+            border-radius:18px;
+            background:rgba(15,23,42,0.96);
+            border:1px solid rgba(55,65,81,0.9);
+            padding:12px;
+        }
+
+        .tab-header{
+            display:flex; gap:6px;
+            border-bottom:1px solid rgba(31,41,55,0.9);
+            padding-bottom:6px; margin-bottom:10px;
+        }
+
+        .tab-btn{
+            border:none; background:transparent;
+            color:var(--text-subtle); cursor:pointer;
+            padding:5px 10px; border-radius:999px;
+            font-size:0.8rem; transition:0.16s ease;
+        }
+        .tab-btn.active{
+            color:#fed7aa;
+            background:rgba(248,146,60,0.25);
+            border:1px solid rgba(248,146,60,0.9);
+        }
+
+        .tab-panel{ display:none; }
+        .tab-panel.active{ display:block; }
+
+        .tab-content{ font-size:0.88rem; color:#e5e7eb; line-height:1.55; }
+
+        .tab-list{ list-style:none; margin-top:4px; }
+        .tab-list li{
+            display:flex; gap:6px; align-items:flex-start;
+            margin-bottom:4px;
+        }
+
+        .tab-bullet{
+            margin-top:4px; width:4px; height:4px;
+            border-radius:999px; background:#fed7aa;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <header class="top-row">
+            <a href="index.html" class="back-btn">
+                <span>←</span>
+                <span>Back to Solar System</span>
+            </a>
+            <div class="top-right">
+                <div class="logo">COSMIC EXPLORER</div>
+                <div class="pill">Jupiter detail view</div>
+            </div>
+        </header>
+
+        <main class="layout">
+            <!-- LEFT -->
+            <section class="headline-block">
+                <div class="badge-row">
+                    <div class="badge">5th planet from the Sun</div>
+                    <div class="badge">Largest planet in the Solar System</div>
+                </div>
+
+                <h1>
+                    Jupiter
+                    <span class="emoji">🟤</span>
+                </h1>
+
+                <p class="subtext">
+                    Jupiter is the largest planet, a gas giant dominated by powerful storms, strong magnetic fields, and dozens of diverse moons forming a complex mini-system.
+                </p>
+
+                <div class="facts-grid">
+                    <div class="fact">
+                        <div class="fact-label">Type</div>
+                        <div class="fact-value">Gas giant</div>
+                    </div>
+                    <div class="fact">
+                        <div class="fact-label">Distance from Sun</div>
+                        <div class="fact-value">~778 million km</div>
+                    </div>
+                    <div class="fact">
+                        <div class="fact-label">Day length</div>
+                        <div class="fact-value">≈ 10 hours (very fast)</div>
+                    </div>
+                    <div class="fact">
+                        <div class="fact-label">Year length</div>
+                        <div class="fact-value">≈ 11.9 Earth years</div>
+                    </div>
+                    <div class="fact">
+                        <div class="fact-label">Moons</div>
+                        <div class="fact-value">90+ known (Io, Europa, Ganymede, Callisto…)</div>
+                    </div>
+                    <div class="fact">
+                        <div class="fact-label">Famous feature</div>
+                        <div class="fact-value">Great Red Spot (massive storm)</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT -->
+            <section class="right-panel">
+                <div class="visual-card">
+                    <div class="jupiter-visual">
+                        <div class="moon-orbit"></div>
+                        <div class="moon-dot io" title="Io"></div>
+                        <div class="moon-dot europa" title="Europa"></div>
+                        <div class="moon-dot ganymede" title="Ganymede"></div>
+
+                        <div class="jupiter-sphere">
+                            <div class="great-red-spot"></div>
+                        </div>
+                    </div>
+
+                    <div class="visual-text">
+                        <h2>Gas Giant Shield</h2>
+                        <p>
+                            Jupiter’s huge mass gives it crazy-strong gravity, which helps deflect
+                            or capture comets and asteroids that might otherwise bother the inner planets.
+                        </p>
+                        <p>
+                            Its atmosphere is made mostly of hydrogen and helium, with colorful bands
+                            formed by powerful winds and storms.
+                        </p>
+                        <small>
+                            That Great Red Spot? It’s a storm bigger than Earth that has raged for centuries.
+                        </small>
+                    </div>
+                </div>
+
+                <div class="tabs-card">
+                    <div class="tab-header">
+                        <button class="tab-btn active" data-tab="overview">Overview</button>
+                        <button class="tab-btn" data-tab="moons">Moons</button>
+                        <button class="tab-btn" data-tab="fun">Fun Facts</button>
+                    </div>
+
+                    <div class="tab-content">
+                        <div class="tab-panel active" id="tab-overview">
+                            <p>
+                                Jupiter is mostly atmosphere and deep layers of compressed gas and liquid.
+                                There’s probably a dense core buried deep inside, but no solid “surface”
+                                you could stand on.
+                            </p>
+                            <ul class="tab-list">
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span>Rotates faster than any other planet — that’s why it bulges at the equator.</span>
+                                </li>
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span>Has a powerful magnetic field, much stronger than Earth’s.</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="tab-panel" id="tab-moons">
+                            <p>Its moons are a whole mini system:</p>
+                            <ul class="tab-list">
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span><strong>Io:</strong> insanely volcanic, with lava lakes and eruptions.</span>
+                                </li>
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span><strong>Europa:</strong> icy shell with a possible subsurface ocean.</span>
+                                </li>
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span><strong>Ganymede:</strong> largest moon in the Solar System, even bigger than Mercury.</span>
+                                </li>
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span><strong>Callisto:</strong> heavily cratered, ancient outer moon.</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="tab-panel" id="tab-fun">
+                            <p>Jupiter flexes:</p>
+                            <ul class="tab-list">
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span>More than 1,300 Earths could fit inside Jupiter’s volume.</span>
+                                </li>
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span>If it were ~80 times more massive, it could have become a star.</span>
+                                </li>
+                                <li>
+                                    <span class="tab-bullet"></span>
+                                    <span>Its auroras at the poles are way more intense than Earth’s northern lights.</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const tabButtonsJ = document.querySelectorAll(".tab-btn");
+        const panelsJ = {
+            overview: document.getElementById("tab-overview"),
+            moons: document.getElementById("tab-moons"),
+            fun: document.getElementById("tab-fun"),
+        };
+
+        tabButtonsJ.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const target = btn.dataset.tab;
+
+                tabButtonsJ.forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+
+                Object.keys(panelsJ).forEach((key) => {
+                    panelsJ[key].classList.toggle("active", key === target);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

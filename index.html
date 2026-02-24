@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive 3D Solar System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            color: white;
+        }
+
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #title {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 1.5em;
+            font-weight: bold;
+            z-index: 100;
+        }
+
+        #hover-label {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 14px;
+            pointer-events: none;
+            display: none;
+            z-index: 200;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <h1 id="title">Cosmic Explorer</h1>
+        <div id="hover-label"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        const planetData = [
+            { name: 'Mercury', size: 0.8, distance: 15, color: 0x8C7853, speed: 0.004 },
+            { name: 'Venus', size: 1.2, distance: 20, color: 0xFFC649, speed: 0.003 },
+            { name: 'Earth', size: 1.3, distance: 25, color: 0x6B93D6, speed: 0.002 },
+            { name: 'Mars', size: 1.0, distance: 32, color: 0xCD5C5C, speed: 0.0016 },
+            { name: 'Jupiter', size: 4.0, distance: 45, color: 0xD8CA9D, speed: 0.001 },
+            { name: 'Saturn', size: 3.5, distance: 60, color: 0xFAD5A5, speed: 0.0008 },
+            { name: 'Uranus', size: 2.2, distance: 75, color: 0x4FD0E4, speed: 0.0006 },
+            { name: 'Neptune', size: 2.1, distance: 90, color: 0x4B70DD, speed: 0.0004 }
+        ];
+
+        class SolarSystem {
+            constructor() {
+                this.scene = new THREE.Scene();
+                this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 10000);
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.planets = [];
+                this.moon = null;
+                this.sun = null;
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+                this.hoverLabel = document.getElementById('hover-label');
+                
+                this.init();
+                this.createStarField();
+                this.createSun();
+                planetData.forEach(data => this.createPlanet(data));
+                this.createMoon();
+                this.setupControls();
+                this.setupEventListeners();
+                this.animate();
+            }
+
+            init() {
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setClearColor(0x000000);
+                document.getElementById('container').appendChild(this.renderer.domElement);
+                this.camera.position.set(0, 50, 100);
+                this.camera.lookAt(0, 0, 0);
+            }
+
+            createStarField() {
+                const starsGeometry = new THREE.BufferGeometry();
+                const starsMaterial = new THREE.PointsMaterial({ color: 0xFFFFFF, size: 0.5, transparent: true, opacity: 0.8 });
+                const starsVertices = [];
+                for (let i = 0; i < 3000; i++) {
+                    starsVertices.push((Math.random() - 0.5) * 2000, (Math.random() - 0.5) * 2000, (Math.random() - 0.5) * 2000);
+                }
+                starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+                this.scene.add(new THREE.Points(starsGeometry, starsMaterial));
+            }
+
+            createTexture(color, type, name) {
+                const c = document.createElement('canvas'), ctx = c.getContext('2d');
+                c.width = c.height = 512;
+                
+                if (type === 'sun') {
+                    const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+                    g.addColorStop(0, '#FFF5E1'); g.addColorStop(0.3, '#FFD700'); g.addColorStop(0.6, '#FFA500'); g.addColorStop(1, '#FF4500');
+                    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+                    for (let i = 0; i < 100; i++) {
+                        ctx.fillStyle = `rgba(255, ${100 + Math.random() * 100}, 0, ${Math.random() * 0.3})`;
+                        ctx.beginPath(); ctx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 20 + 5, 0, Math.PI * 2); ctx.fill();
+                    }
+                    return new THREE.CanvasTexture(c);
+                }
+                
+                const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+                
+                if (name === 'Mercury') {
+                    const bg = ctx.createRadialGradient(256, 256, 0, 256, 256, 400);
+                    bg.addColorStop(0, '#B8B8B8'); bg.addColorStop(0.5, '#9C9C9C'); bg.addColorStop(1, '#6E6E6E');
+                    ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+                    for (let i = 0; i < 300; i++) {
+                        const x = Math.random() * 512, y = Math.random() * 512, s = Math.random() * 25 + 3;
+                        const rg = ctx.createRadialGradient(x, y, s * 0.3, x, y, s);
+                        rg.addColorStop(0, 'rgba(120,120,120,0.4)'); rg.addColorStop(0.7, 'rgba(90,90,90,0.6)'); rg.addColorStop(1, 'rgba(70,70,70,0.3)');
+                        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill();
+                    }
+                } else if (name === 'Venus') {
+                    const bg = ctx.createRadialGradient(256, 256, 0, 256, 256, 400);
+                    bg.addColorStop(0, '#FFF4D6'); bg.addColorStop(0.3, '#FFE4A0'); bg.addColorStop(0.6, '#FFCC66'); bg.addColorStop(1, '#E0A040');
+                    ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+                    for (let l = 0; l < 5; l++) {
+                        for (let i = 0; i < 80; i++) {
+                            const y = (i * 10 + l * 100) % 512, a = 40 + Math.random() * 30;
+                            ctx.strokeStyle = `rgba(${240 + Math.random() * 15}, ${200 + Math.random() * 40}, ${100 + Math.random() * 50}, ${0.15 + Math.random() * 0.15})`;
+                            ctx.lineWidth = 8 + Math.random() * 8; ctx.beginPath();
+                            for (let x = 0; x < 512; x += 2) {
+                                const w = Math.sin(x * 0.01 + l) * a + Math.cos(x * 0.015) * (a * 0.5);
+                                x === 0 ? ctx.moveTo(x, y + w) : ctx.lineTo(x, y + w);
+                            }
+                            ctx.stroke();
+                        }
+                    }
+                } else if (name === 'Earth') {
+                    for (let y = 0; y < 512; y += 4) {
+                        for (let x = 0; x < 512; x += 4) {
+                            const n = Math.random();
+                            ctx.fillStyle = n > 0.45 ? (n > 0.6 ? '#2E7D32' : '#1B5E20') : (n > 0.3 ? '#1976D2' : '#0D47A1');
+                            ctx.fillRect(x, y, 4, 4);
+                        }
+                    }
+                    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(0, 0, 512, 40); ctx.fillRect(0, 472, 512, 40);
+                } else if (name === 'Mars') {
+                    ctx.fillStyle = '#CD5C5C'; ctx.fillRect(0, 0, 512, 512);
+                    ctx.fillStyle = '#A0522D';
+                    for (let i = 0; i < 50; i++) ctx.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 20 + 5, Math.random() * 15 + 3);
+                } else if (name === 'Jupiter') {
+                    for (let y = 0; y < 512; y++) {
+                        ctx.fillStyle = y < 77 ? '#F0E6D2' : y < 154 ? '#E8D4B8' : y < 230 ? '#D4B896' : y < 307 ? '#C9A882' : y < 384 ? '#B89968' : y < 461 ? '#D4B896' : '#E8D4B8';
+                        ctx.fillRect(0, y, 512, 1);
+                    }
+                    for (let bd = 0; bd < 12; bd++) {
+                        for (let i = 0; i < 30; i++) {
+                            const y = bd * 42 + Math.random() * 42, a = 15 + Math.random() * 25;
+                            ctx.strokeStyle = `rgba(${180 + Math.random() * 40}, ${140 + Math.random() * 40}, ${100 + Math.random() * 30}, ${0.2 + Math.random() * 0.3})`;
+                            ctx.lineWidth = 2 + Math.random() * 4; ctx.beginPath();
+                            for (let x = 0; x < 512; x += 3) {
+                                const w = Math.sin(x * 0.02 + i) * a * Math.sin(x * 0.005);
+                                x === 0 ? ctx.moveTo(x, y + w) : ctx.lineTo(x, y + w);
+                            }
+                            ctx.stroke();
+                        }
+                    }
+                    const sg = ctx.createRadialGradient(340, 272, 0, 350, 280, 63);
+                    sg.addColorStop(0, '#DC6450'); sg.addColorStop(0.4, '#C84438'); sg.addColorStop(0.8, '#B03828'); sg.addColorStop(1, '#A03020');
+                    ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(350, 280, 63, 45, 0, 0, Math.PI * 2); ctx.fill();
+                } else if (name === 'Saturn') {
+                    const bg = ctx.createRadialGradient(256, 256, 0, 256, 256, 350);
+                    bg.addColorStop(0, '#F5E6C8'); bg.addColorStop(0.3, '#E8D4B0'); bg.addColorStop(0.6, '#D9C298'); bg.addColorStop(1, '#C8AF80');
+                    ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+                    for (let bd = 0; bd < 8; bd++) {
+                        for (let i = 0; i < 20; i++) {
+                            const y = bd * 64 + Math.random() * 64;
+                            ctx.strokeStyle = `rgba(${220 + Math.random() * 20}, ${190 + Math.random() * 30}, ${140 + Math.random() * 30}, ${0.15 + Math.random() * 0.2})`;
+                            ctx.lineWidth = 1 + Math.random() * 2; ctx.beginPath();
+                            for (let x = 0; x < 512; x += 4) {
+                                const w = Math.sin(x * 0.015 + i) * 8;
+                                x === 0 ? ctx.moveTo(x, y + w) : ctx.lineTo(x, y + w);
+                            }
+                            ctx.stroke();
+                        }
+                    }
+                } else if (name === 'Uranus') {
+                    const bg = ctx.createRadialGradient(256, 256, 0, 256, 256, 350);
+                    bg.addColorStop(0, '#A8E4F0'); bg.addColorStop(0.3, '#8DD5E6'); bg.addColorStop(0.6, '#6FC4D8'); bg.addColorStop(1, '#5AB3CA');
+                    ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+                    for (let i = 0; i < 15; i++) {
+                        const y = i * 34;
+                        ctx.fillStyle = `rgba(150, 220, 235, ${0.05 + Math.random() * 0.1})`;
+                        ctx.fillRect(0, y, 512, 34);
+                    }
+                } else if (name === 'Neptune') {
+                    const bg = ctx.createRadialGradient(256, 256, 0, 256, 256, 350);
+                    bg.addColorStop(0, '#5080E8'); bg.addColorStop(0.3, '#4070D8'); bg.addColorStop(0.6, '#3060C8'); bg.addColorStop(1, '#2050B8');
+                    ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+                    for (let bd = 0; bd < 10; bd++) {
+                        for (let i = 0; i < 15; i++) {
+                            const y = bd * 51 + Math.random() * 51, a = 10 + Math.random() * 20;
+                            ctx.strokeStyle = `rgba(${80 + Math.random() * 40}, ${120 + Math.random() * 50}, ${220 + Math.random() * 35}, ${0.15 + Math.random() * 0.25})`;
+                            ctx.lineWidth = 2 + Math.random() * 3; ctx.beginPath();
+                            for (let x = 0; x < 512; x += 3) {
+                                const w = Math.sin(x * 0.015 + i * 0.5) * a;
+                                x === 0 ? ctx.moveTo(x, y + w) : ctx.lineTo(x, y + w);
+                            }
+                            ctx.stroke();
+                        }
+                    }
+                    const dg = ctx.createRadialGradient(360, 200, 9, 360, 200, 45);
+                    dg.addColorStop(0, 'rgba(25,35,100,0.5)'); dg.addColorStop(0.6, 'rgba(30,45,120,0.3)'); dg.addColorStop(1, 'rgba(40,60,140,0)');
+                    ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(360, 200, 45, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.fillRect(0, 0, 512, 512);
+                    for (let i = 0; i < 150; i++) {
+                        const v = Math.random() * 60 - 30;
+                        ctx.fillStyle = `rgba(${r + v},${g + v},${b + v},${Math.random() * 0.4})`;
+                        ctx.beginPath(); ctx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 15 + 2, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+                return new THREE.CanvasTexture(c);
+            }
+
+            createSun() {
+                const sunTex = this.createTexture(0xFDB813, 'sun');
+                const sunGeo = new THREE.SphereGeometry(5, 64, 64);
+                const sunMat = new THREE.MeshBasicMaterial({ map: sunTex, emissive: 0xFFAA00, emissiveIntensity: 1 });
+                this.sun = new THREE.Mesh(sunGeo, sunMat);
+                this.sun.userData = { name: 'Sun' };
+                this.scene.add(this.sun);
+
+                const glowGeo = new THREE.SphereGeometry(7, 32, 32);
+                const glowMat = new THREE.ShaderMaterial({
+                    uniforms: { time: { value: 0 } },
+                    vertexShader: `varying vec3 vNormal; void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+                    fragmentShader: `uniform float time; varying vec3 vNormal; void main() { float intensity = pow(0.6 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.0); vec3 glow = vec3(1.0, 0.6, 0.0) * intensity; gl_FragColor = vec4(glow, intensity * 0.8); }`,
+                    side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true
+                });
+                this.sunGlow = new THREE.Mesh(glowGeo, glowMat);
+                this.scene.add(this.sunGlow);
+                this.scene.add(new THREE.PointLight(0xFFFFAA, 2, 400));
+                this.scene.add(new THREE.AmbientLight(0x222222));
+            }
+
+            createPlanet(data) {
+                const tex = this.createTexture(data.color, 'planet', data.name);
+                const geo = new THREE.SphereGeometry(data.size, 32, 32);
+                const mat = new THREE.MeshStandardMaterial({ 
+                    map: tex, 
+                    roughness: data.name === 'Venus' ? 0.3 : data.name === 'Jupiter' ? 0.6 : 0.7, 
+                    metalness: 0.1, 
+                    emissive: data.color, 
+                    emissiveIntensity: 0.05 
+                });
+                const planet = new THREE.Mesh(geo, mat);
+                planet.position.x = data.distance;
+                planet.userData = { name: data.name, distance: data.distance, speed: data.speed, angle: Math.random() * Math.PI * 2 };
+
+                if (data.name === 'Earth') {
+                    const cloudGeo = new THREE.SphereGeometry(data.size * 1.01, 32, 32);
+                    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 1 });
+                    const clouds = new THREE.Mesh(cloudGeo, cloudMat);
+                    planet.add(clouds);
+                    planet.userData.clouds = clouds;
+                }
+
+                this.scene.add(planet);
+                this.planets.push(planet);
+                this.createOrbitLine(data.distance);
+
+                if (data.name === 'Saturn') {
+                    const ringGeo = new THREE.RingGeometry(4.5, 6.5, 64);
+                    const ringMat = new THREE.MeshStandardMaterial({ color: 0xD2B48C, side: THREE.DoubleSide, transparent: true, opacity: 0.7, roughness: 0.8, metalness: 0.2 });
+                    const rings = new THREE.Mesh(ringGeo, ringMat);
+                    rings.rotation.x = Math.PI / 2;
+                    planet.add(rings);
+                }
+            }
+
+            createMoon() {
+                const moonTex = this.createTexture(0xC0C0C0);
+                const moonGeo = new THREE.SphereGeometry(0.3, 16, 16);
+                const moonMat = new THREE.MeshStandardMaterial({ map: moonTex, roughness: 0.9, metalness: 0.1 });
+                this.moon = new THREE.Mesh(moonGeo, moonMat);
+                this.moon.userData = { name: 'Moon', angle: 0, speed: 0.01 };
+                this.scene.add(this.moon);
+            }
+
+            createOrbitLine(distance) {
+                const points = [];
+                for (let i = 0; i <= 64; i++) {
+                    const angle = (i / 64) * Math.PI * 2;
+                    points.push(new THREE.Vector3(Math.cos(angle) * distance, 0, Math.sin(angle) * distance));
+                }
+                const geo = new THREE.BufferGeometry().setFromPoints(points);
+                const mat = new THREE.LineBasicMaterial({ color: 0x444444, transparent: true, opacity: 0.3 });
+                this.scene.add(new THREE.Line(geo, mat));
+            }
+
+            setupControls() {
+                this.isDragging = false;
+                this.previousMousePosition = { x: 0, y: 0 };
+                this.cameraDistance = 100;
+                this.cameraAngleX = 0;
+                this.cameraAngleY = Math.PI / 6;
+            }
+
+            setupEventListeners() {
+                window.addEventListener('resize', () => this.onWindowResize());
+                this.renderer.domElement.addEventListener('mousedown', (e) => this.onMouseDown(e));
+                this.renderer.domElement.addEventListener('mousemove', (e) => this.onMouseMove(e));
+                this.renderer.domElement.addEventListener('mouseup', () => this.isDragging = false);
+                this.renderer.domElement.addEventListener('wheel', (e) => this.onMouseWheel(e));
+                this.renderer.domElement.addEventListener('click', (e) => this.onMouseClick(e));
+            }
+
+            onMouseDown(e) {
+                this.isDragging = true;
+                this.previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+
+            onMouseMove(e) {
+                this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+                if (this.isDragging) {
+                    const deltaX = e.clientX - this.previousMousePosition.x;
+                    const deltaY = e.clientY - this.previousMousePosition.y;
+                    this.cameraAngleX -= deltaX * 0.01;
+                    this.cameraAngleY -= deltaY * 0.01;
+                    this.cameraAngleY = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, this.cameraAngleY));
+                    this.previousMousePosition = { x: e.clientX, y: e.clientY };
+                    this.updateCameraPosition();
+                } else {
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const objects = [this.sun, ...this.planets, this.moon];
+                    const intersects = this.raycaster.intersectObjects(objects);
+                    
+                    if (intersects.length > 0) {
+                        const obj = intersects[0].object;
+                        this.hoverLabel.textContent = obj.userData.name;
+                        this.hoverLabel.style.left = e.clientX + 10 + 'px';
+                        this.hoverLabel.style.top = e.clientY + 10 + 'px';
+                        this.hoverLabel.style.display = 'block';
+                    } else {
+                        this.hoverLabel.style.display = 'none';
+                    }
+                }
+            }
+
+            onMouseWheel(e) {
+                e.preventDefault();
+                this.cameraDistance += e.deltaY * 0.1;
+                this.cameraDistance = Math.max(20, Math.min(500, this.cameraDistance));
+                this.updateCameraPosition();
+            }
+
+            onMouseClick(e) {
+                if (this.isDragging) return;
+                this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                const objects = [this.sun, ...this.planets, this.moon];
+                const intersects = this.raycaster.intersectObjects(objects);
+                if (intersects.length > 0) {
+                    const name = intersects[0].object.userData.name;
+                    window.location.href = name.toLowerCase() + ".html";
+                }
+            }
+
+            updateCameraPosition() {
+                this.camera.position.x = Math.cos(this.cameraAngleX) * Math.cos(this.cameraAngleY) * this.cameraDistance;
+                this.camera.position.y = Math.sin(this.cameraAngleY) * this.cameraDistance;
+                this.camera.position.z = Math.sin(this.cameraAngleX) * Math.cos(this.cameraAngleY) * this.cameraDistance;
+                this.camera.lookAt(0, 0, 0);
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                this.planets.forEach(p => {
+                    p.userData.angle += p.userData.speed;
+                    p.position.x = Math.cos(p.userData.angle) * p.userData.distance;
+                    p.position.z = Math.sin(p.userData.angle) * p.userData.distance;
+                    p.rotation.y += 0.01;
+                    if (p.userData.clouds) p.userData.clouds.rotation.y += 0.005;
+                });
+
+                if (this.moon && this.planets.length > 2) {
+                    const earth = this.planets[2];
+                    this.moon.userData.angle += this.moon.userData.speed;
+                    this.moon.position.x = earth.position.x + Math.cos(this.moon.userData.angle) * 3;
+                    this.moon.position.z = earth.position.z + Math.sin(this.moon.userData.angle) * 3;
+                    this.moon.rotation.y += 0.02;
+                }
+
+                if (this.sun) {
+                    this.sun.rotation.y += 0.005;
+                    if (this.sunGlow.material.uniforms) this.sunGlow.material.uniforms.time.value += 0.01;
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        }
+
+        window.addEventListener('load', () => new SolarSystem());
+    </script>
+</body>
+</html>
